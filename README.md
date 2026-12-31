@@ -114,6 +114,12 @@ ruff, run through uv. `nix develop` gives you all of them, plus just.
 CI runs the tests on Python 3.9 through 3.14 on Linux, and on the oldest and
 newest of those (3.9 and 3.14) on macOS.
 
+## Contributing
+
+pyrepos is a personal tool, so it's mostly just me working on it. Every
+change, mine included, lands through a pull request that's squash-merged
+once CI is green. Nothing is pushed to `main` directly.
+
 ## License
 
 MIT
