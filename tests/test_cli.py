@@ -36,11 +36,11 @@ def test_missing_config_is_an_error(tmp_path):
     assert result.stderr == "Config file not found: repos.py\n"
 
 
-def test_jj_repo_stops_with_an_error(tmp_path):
+def test_jj_repos_run_too(tmp_path):
     write(tmp_path / "repos.py", "jj('git@github.com:dlm/nixos.git')\n")
     result = run_pyrepos(tmp_path, "status")
-    assert result.returncode == 1
-    assert result.stderr == "jj repos are not supported yet: dlm/nixos\n"
+    assert result.returncode == 0
+    assert result.stdout == "Repo dlm/nixos, not found, please clone\n"
 
 
 def test_version(tmp_path):

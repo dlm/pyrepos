@@ -48,6 +48,14 @@ def test_default_path_is_owner_and_name_lowercased(load, url, expected):
     assert repo.local_dir == expected
 
 
+def test_jj_colocates_unless_told_not_to(load):
+    repos = load(
+        "jj('git@github.com:dlm/a.git')\n"
+        "jj('git@github.com:dlm/b.git', colocate=False)\n"
+    )
+    assert [r.colocate for r in repos] == [True, False]
+
+
 def test_path_overrides_default(load):
     [repo] = load("git('git@github.com:dlm/msu-cave.git', path='dlm/cave')\n")
     assert repo.local_dir == "dlm/cave"
