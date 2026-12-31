@@ -1,0 +1,28 @@
+name: Nightly retry
+
+# Rerun a failed nightly once, failed jobs only. Most nightly failures are
+# runner trouble (a macOS job that never got a runner, say), and one retry
+# clears them. A second failure is real, and GitHub emails it.
+#
+# GitHub only runs workflow_run workflows from the default branch, so this
+# can't be tried on a PR branch.
+on:
+  workflow_run:
+    workflows: [Nightly]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.run_attempt == 1 &&
+      contains(fromJSON('["failure", "cancelled", "timed_out"]'),
+               github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY"

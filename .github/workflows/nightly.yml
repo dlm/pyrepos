@@ -1,0 +1,71 @@
+name: Nightly
+
+# The full matrix, on main, once a night, but only when main has changed
+# since the last green nightly. Start it by hand with workflow_dispatch, on
+# any branch. If it fails, nightly-retry.yml reruns the failed jobs once, and
+# if that fails too, GitHub emails the failure.
+on:
+  schedule:
+    - cron: "17 9 * * *" # 09:17 UTC, the middle of the night in Denver
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          green=$(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly.yml \
+            --branch main --commit "$GITHUB_SHA" --status success \
+            --limit 1 --json databaseId --jq length)
+          if [ "$green" = 0 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main hasn't changed since the last green nightly, skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - run: nix develop -c just check
+
+  # pyrepos promises Python 3.9+ on Linux and macOS. Linux tests every
+  # version. macOS tests only the oldest and newest, because free macOS runners
+  # are scarce and slow to start, and nothing macOS-specific varies by version.
+  test:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python: "3.9"
+          - os: macos-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - run: nix develop -c just test-python ${{ matrix.python }}

@@ -38,11 +38,23 @@ hands a card to an agent alone. Only who does the work changes.
    `Closes`.
 5. CI is green and Dave merges by squash. Agents never merge.
 
-GitHub enforces this. `main` is protected: a PR is required, every CI job must
-pass on a branch that's up to date with `main`, and the rules apply to admins
-too, so nobody pushes to `main` directly. The required checks are listed by
-name, so a change to the CI job names or the matrix in `.github/workflows`
-also means updating the branch protection.
+GitHub enforces this. `main` is protected: a PR is required, the On Commit
+checks must pass on a branch that's up to date with `main`, and the rules
+apply to admins too, so nobody pushes to `main` directly. The required checks
+are listed by name (`check`, `test (ubuntu-latest, 3.9)` and
+`test (ubuntu-latest, 3.14)`), so a change to the job names or the matrix in
+`on-commit.yml` also means updating the branch protection.
+
+### CI
+
+* **On Commit** (`on-commit.yml`) runs on every push: lint, and tests on Linux
+  with the oldest and newest Python. It's fast, and it's what merges wait for.
+* **Nightly** (`nightly.yml`) runs the full matrix, every Python on Linux plus
+  macOS, on `main` when it has changed since the last green nightly. A failed
+  nightly is rerun once (`nightly-retry.yml`). If it fails again, GitHub emails
+  Dave, and fixing it is the next card.
+* pyrepos is stdlib only, so a break on just macOS or just a middle Python
+  version is unlikely. That's why those don't block merges.
 
 ### Cards and PRs
 
@@ -75,7 +87,10 @@ nothing reaches them until a release. A release is a PR like any other change:
    * renames `Unreleased` in `CHANGELOG.md` to `X.Y.Z - <date>`, with
      breaking changes under **Breaking**
    * moves the `curl` pin in `README.md` to `vX.Y.Z`
-3. After Dave merges it, tag the squash commit on `main` and push the tag:
+3. After Dave merges it, run the Nightly by hand on `main`
+   (`gh workflow run nightly.yml --ref main`) and wait for it to go green, so
+   the full matrix has seen the release. Then tag the squash commit on `main`
+   and push the tag:
    `git tag vX.Y.Z && git push origin vX.Y.Z`. Check that the `curl` line
    from the README works against the new tag.
 4. Move the users onto it. For `~/repos` that means moving the pin in its

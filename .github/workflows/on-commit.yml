@@ -14,21 +14,18 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: nix develop -c just check
 
-  # pyrepos promises Python 3.9+ on Linux and macOS. Linux tests every
-  # version. macOS tests only the oldest and newest, because free macOS runners
-  # are scarce and slow to start, and nothing macOS-specific varies by version.
+  # The fast checks every push gets, and the ones main requires: the oldest
+  # and newest Python on Linux. pyrepos is stdlib only, so those are where it
+  # breaks. The full matrix (every Python, and macOS) runs nightly, in
+  # nightly.yml, so a slow macOS runner never holds up a merge.
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
-        include:
-          - os: macos-latest
-            python: "3.9"
-          - os: macos-latest
-            python: "3.14"
+        python: ["3.9", "3.14"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: cachix/install-nix-action@v31
