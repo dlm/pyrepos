@@ -19,7 +19,9 @@ changes to the user's repos.
 * `nix develop` for the tools, `just pre-pr` before pushing.
 * `just test-python 3.9` checks the oldest supported Python.
 * Keep `version` in `flake.nix` in step with `__version__` in `pyrepos.py`.
-* Work is tracked in Linear (team DAV, project Dugnad).
+* Work is tracked in Linear (team DAV), in the pyrepos projects (`pyrepos`,
+  `pyrepos: declarative`, ...). Small fixes that no open project covers go in
+  Dugnad.
 
 ## How changes land
 
@@ -59,3 +61,24 @@ The repo is public and Linear is private. Until DAV-207 settles this, PRs and
 commit messages stick to the facts of the change and link to the card. The
 fuller context, and anything that names local paths or private repos, goes on
 the card.
+
+## Releasing
+
+Users pin pyrepos to a tag (the `curl` line in the README, and `~/repos`), so
+nothing reaches them until a release. A release is a PR like any other change:
+
+1. Pick the version. Before 1.0, anything that's not just a fix is a minor
+   bump (0.1.0 to 0.2.0), and so is any breaking change in the sense of the
+   README's Stability section. Fixes alone are a patch bump.
+2. On a branch `release-X.Y.Z`, open a PR titled `chore: release X.Y.Z` that:
+   * sets `__version__` in `pyrepos.py` and `version` in `flake.nix`
+   * renames `Unreleased` in `CHANGELOG.md` to `X.Y.Z - <date>`, with
+     breaking changes under **Breaking**
+   * moves the `curl` pin in `README.md` to `vX.Y.Z`
+3. After Dave merges it, tag the squash commit on `main` and push the tag:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`. Check that the `curl` line
+   from the README works against the new tag.
+4. Move the users onto it. For `~/repos` that means moving the pin in its
+   README, plus any `repos.py` change that needed the release (switching a
+   repo to `jj(...)`, say). That's a separate change in that repo, under the
+   card that needed the release.
