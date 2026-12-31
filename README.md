@@ -84,6 +84,23 @@ it prints one line for each of these:
 * stashes (`Has stashes`)
 * a merge or rebase in progress (`Operation in progress`)
 
+## Stability
+
+pyrepos is pre-1.0, so any 0.x minor release (0.1 to 0.2, say) may include
+breaking changes. Patch releases (0.1.0 to 0.1.1) only fix things. Breaking
+means a change to any of these:
+
+* the DSL: `git()`, `jj()` and their arguments
+* command names and flags
+* how paths are worked out
+* what `status` prints, since you might grep it
+* exit codes
+
+Removing repos that are no longer in the config is the next big change on the
+way. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release, with
+breaking changes called out. If you fetch pyrepos with `curl`, pin it to a tag
+as shown above, and move the pin when you're ready.
+
 ## Development
 
 The tool has no dependencies, but development uses a few tools: pytest and
