@@ -2,7 +2,8 @@
 # already defined:
 #
 #   git(url, path=None)   clone and manage the repo with git
-#   jj(url, path=None)    clone and manage the repo with jj (not implemented yet)
+#   jj(url, path=None, colocate=True)
+#                         clone and manage the repo with jj, on a git remote
 #
 # path is relative to this file's folder. It defaults to owner/name from the
 # url, lowercased: git@github.com:compTAG/r-tda.git -> comptag/r-tda
@@ -24,5 +25,4 @@ def mine(name, vcs=git):
 
 mine("env")
 mine("abi")
-# TODO(DAV-198): uncomment once pyrepos supports jj
-# mine("nixos", vcs=jj)
+mine("nixos", vcs=jj)

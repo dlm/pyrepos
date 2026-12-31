@@ -5,10 +5,12 @@ The repo list lives in a config file, repos.py by default. The config is
 Python, run with two functions already defined:
 
     git(url, path=None)   clone and manage the repo with git
-    jj(url, path=None)    clone and manage the repo with jj (not implemented yet)
+    jj(url, path=None, colocate=True)
+                          clone and manage the repo with jj, on a git remote
 
 Each call adds one repo. path is relative to the config file's folder and
-defaults to owner/name from the url, lowercased.
+defaults to owner/name from the url, lowercased. jj clones are colocated (git
+works in them too) unless colocate is False.
 
 This file is the whole tool. It uses only the standard library and runs on
 Python 3.9 or later, so it works anywhere git and python3 are installed.
@@ -122,17 +124,64 @@ class Git(Repo):
 
 
 class JJ(Repo):
-    def _not_yet(self):
-        raise NotImplementedError("jj repos are not supported yet: %s" % self.local_dir)
+    """A jj repo with a git remote. Clones are colocated unless colocate is
+    False, but either way only jj checks them: in a colocated repo git sees a
+    detached HEAD almost all the time, which would be a false alarm."""
+
+    # What status checks, as revsets. Each one is a problem if it matches any
+    # commit.
+    CHECKS = [
+        # the working-copy commit has changes, or a description waiting for them
+        ("Dirty", '@ ~ (empty() & description(exact:""))'),
+        # a bookmark points at a commit no remote has: ahead, or never pushed
+        ("Unpushed commits", "bookmarks() ~ ::remote_bookmarks()"),
+        # @ is built on commits that aren't in trunk or a local main/master.
+        # Being behind trunk is fine, like a git checkout behind its upstream.
+        (
+            "Off trunk",
+            '::@- ~ ::(trunk() | bookmarks(exact:"main") | bookmarks(exact:"master"))',
+        ),
+        ("Conflicts", "conflicts()"),
+    ]
+
+    def __init__(self, url, path=None, root=".", colocate=True):
+        super(JJ, self).__init__(url, path, root)
+        self.colocate = colocate
 
     def clone(self):
-        self._not_yet()
+        if dir_exists(self.target_dir):
+            print("Skipping %s, already cloned" % self.local_dir)
+        else:
+            print("Running %s" % self.local_dir)
+            flag = "--colocate" if self.colocate else "--no-colocate"
+            self._run(["jj", "git", "clone", flag, self.url, self.target_dir])
 
     def update(self):
-        self._not_yet()
+        # jj has no pull. Fetching moves the remote bookmarks, and local
+        # bookmarks that track them, but never rebases local work.
+        if not dir_exists(self.target_dir):
+            print("Repo %s, not found, please clone" % self.local_dir)
+        else:
+            print("Updating %s" % self.local_dir)
+            self._run(["jj", "git", "fetch"], cwd=self.target_dir)
 
     def status(self):
-        self._not_yet()
+        if not dir_exists(self.target_dir):
+            print("Repo %s, not found, please clone" % self.local_dir)
+            return
+        for label, revset in self.CHECKS:
+            result = subprocess.run(
+                ["jj", "log", "--no-graph", "--color=never", "-r", revset]
+                + ["-T", 'commit_id ++ "\\n"'],
+                cwd=self.target_dir,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode != 0:
+                print("jj failed: %s" % self.local_dir)
+                return
+            if result.stdout.strip():
+                print("%s: %s" % (label, self.local_dir))
 
 
 def load_config(config_path):
@@ -143,8 +192,8 @@ def load_config(config_path):
     def git(url, path=None):
         repos.append(Git(url, path, root))
 
-    def jj(url, path=None):
-        repos.append(JJ(url, path, root))
+    def jj(url, path=None, colocate=True):
+        repos.append(JJ(url, path, root, colocate))
 
     runpy.run_path(
         config_path, init_globals={"git": git, "jj": jj}, run_name="__config__"
@@ -177,16 +226,13 @@ def main():
     if not os.path.isfile(args.config):
         sys.exit("Config file not found: %s" % args.config)
     repos = load_config(args.config)
-    try:
-        for repo in repos:
-            if args.command == "update":
-                repo.update()
-            elif args.command == "status":
-                repo.status()
-            else:
-                repo.clone()
-    except NotImplementedError as e:
-        sys.exit(str(e))
+    for repo in repos:
+        if args.command == "update":
+            repo.update()
+        elif args.command == "status":
+            repo.status()
+        else:
+            repo.clone()
 
 
 if __name__ == "__main__":
