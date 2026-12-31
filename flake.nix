@@ -28,7 +28,7 @@
         # file installed as bin/pyrepos, with its shebang pointed at python3.
         packages.default = pkgs.stdenvNoCC.mkDerivation {
           pname = "pyrepos";
-          version = "0.1.0";
+          version = "0.2.0";
           src = ./.;
           buildInputs = [ pkgs.python3 ];
           dontBuild = true;
