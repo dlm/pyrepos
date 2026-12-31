@@ -63,7 +63,7 @@ command to use another one. With no command, it clones.
 
 **With nothing installed**, pinned to a release:
 
-    curl -fsSL https://raw.githubusercontent.com/dlm/pyrepos/v0.1.0/pyrepos.py | python3 - clone
+    curl -fsSL https://raw.githubusercontent.com/dlm/pyrepos/v0.2.0/pyrepos.py | python3 - clone
 
 **With Nix:**
 
