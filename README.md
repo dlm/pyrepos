@@ -111,7 +111,8 @@ ruff, run through uv. `nix develop` gives you all of them, plus just.
     just check              # lint and format check
     just fix                # format and fix what can be fixed
 
-CI runs the tests on Python 3.9 through 3.14, on Linux and macOS.
+CI runs the tests on Python 3.9 through 3.14 on Linux, and on the oldest and
+newest of those (3.9 and 3.14) on macOS.
 
 ## License
 
