@@ -11,3 +11,13 @@ def git(*args, cwd, check=True):
     return subprocess.run(
         ["git", *args], cwd=cwd, check=check, capture_output=True, text=True
     )
+
+
+def jj(*args, cwd, check=True):
+    return subprocess.run(
+        ["jj", "--color=never", *args],
+        cwd=cwd,
+        check=check,
+        capture_output=True,
+        text=True,
+    )

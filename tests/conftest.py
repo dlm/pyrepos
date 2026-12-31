@@ -11,6 +11,10 @@ GIT_ENV = {
     "GIT_AUTHOR_EMAIL": "test@example.com",
     "GIT_COMMITTER_NAME": "Test",
     "GIT_COMMITTER_EMAIL": "test@example.com",
+    # the same for jj
+    "JJ_CONFIG": "/dev/null",
+    "JJ_USER": "Test",
+    "JJ_EMAIL": "test@example.com",
 }
 
 

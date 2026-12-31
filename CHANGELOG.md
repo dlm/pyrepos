@@ -3,6 +3,12 @@
 pyrepos follows [Semantic Versioning](https://semver.org/). Before 1.0, any
 minor release may include breaking changes, listed under **Breaking**.
 
+## Unreleased
+
+* `jj(url, path=None, colocate=True)` works now. It clones with `jj git clone`,
+  colocated unless `colocate=False`, updates with `jj git fetch`, and has its
+  own status checks: `Dirty`, `Unpushed commits`, `Off trunk` and `Conflicts`.
+
 ## 0.1.0 - 2026-12-31
 
 The first release. pyrepos is `vcs.py` from my `~/repos` bootstrap repo, as a

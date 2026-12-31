@@ -5,7 +5,7 @@ a config file written in Python, so a simple list stays simple and anything
 more is plain Python.
 
     pyrepos clone     # clone the repos that aren't cloned yet
-    pyrepos update    # pull every repo
+    pyrepos update    # pull (or jj git fetch) every repo
     pyrepos status    # show which repos have something left undone
 
 That's all it does. There are no bulk commits, pushes or other changes to your
@@ -27,8 +27,9 @@ jj('git@github.com:dlm/nixos.git')
 ```
 
 * `git(url, path=None)` clones and manages the repo with git.
-* `jj(url, path=None)` will do the same with jj. It isn't implemented yet, and
-  using it makes pyrepos stop with an error.
+* `jj(url, path=None, colocate=True)` does the same with
+  [jj](https://jj-vcs.github.io/jj/), on a git remote. Clones are colocated, so
+  git works in them too. Pass `colocate=False` for a jj-only clone.
 
 `path` is where the repo goes, relative to the config file's folder. It
 defaults to the owner and name from the url, lowercased, so
@@ -83,6 +84,23 @@ it prints one line for each of these:
 * a branch other than `main` or `master` (`On branch ...`), or a detached HEAD
 * stashes (`Has stashes`)
 * a merge or rebase in progress (`Operation in progress`)
+
+For a jj repo it runs jj's version of these checks instead, and never the git
+ones. git sees a detached HEAD in a colocated jj repo almost all the time, so
+its checks would be false alarms. jj's checks are:
+
+* the working-copy commit `@` has changes or a description (`Dirty`)
+* a bookmark points at a commit that no remote has, because it's ahead or was
+  never pushed (`Unpushed commits`)
+* `@` is built on commits that aren't in `trunk()` or a local `main` or
+  `master` (`Off trunk`). Being behind trunk is fine.
+* conflicted commits (`Conflicts`)
+
+jj has no stashes, so there's no check for them. If jj can't read the repo,
+status prints `jj failed`.
+
+`update` runs `jj git fetch` for a jj repo. Local bookmarks that track the
+remote move with it, but your own work is never rebased.
 
 ## Stability
 
