@@ -3,7 +3,7 @@
 pyrepos follows [Semantic Versioning](https://semver.org/). Before 1.0, any
 minor release may include breaking changes, listed under **Breaking**.
 
-## Unreleased
+## 0.2.1 - 2027-01-01
 
 * A missing `git` or `jj` no longer stops pyrepos with a traceback. Each repo
   that needs the missing tool gets one line, such as `jj not found: dlm/nixos`,
