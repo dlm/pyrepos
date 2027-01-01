@@ -80,7 +80,9 @@ the card.
 
 Users pin pyrepos to a tag (the `curl` line in the README, and `~/repos`), so
 nothing reaches them until a release. A release has its own card,
-`Release X.Y.Z`, and is a PR like any other change:
+`Release X.Y.Z`, made from the "Release X.Y.Z (pyrepos)" template in Linear.
+The template's `Done when` is the full checklist, including the gates that
+wait for Dave. A release is a PR like any other change:
 
 1. Pick the version. Before 1.0, anything that's not just a fix is a minor
    bump (0.1.0 to 0.2.0), and so is any breaking change in the sense of the
@@ -96,7 +98,7 @@ nothing reaches them until a release. A release has its own card,
    and push the tag:
    `git tag vX.Y.Z && git push origin vX.Y.Z`. Check that the `curl` line
    from the README works against the new tag.
-4. Move the users onto it. For `~/repos` that means moving the pin in its
-   README, plus any `repos.py` change that needed the release (switching a
-   repo to `jj(...)`, say). That's a separate change in that repo, under the
-   release's card.
+4. Move the users onto it. The template lists every one. For `~/repos` that
+   means moving the pin in its README, plus any `repos.py` change that needed
+   the release (switching a repo to `jj(...)`, say). Each is a separate change
+   in that repo, under the release's card.
