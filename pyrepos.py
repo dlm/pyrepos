@@ -46,6 +46,10 @@ class Runner(object):
     def call(self, command, cwd=None):
         """Run a command with its output going to the terminal, and return
         its exit code."""
+        # The command writes straight to our stdout. When that's a pipe or a
+        # file, Python holds our own lines back until exit, so flush them
+        # first to keep the output in order.
+        sys.stdout.flush()
         return self._guard(subprocess.call, command, cwd=cwd)
 
     def capture(self, command, cwd=None):

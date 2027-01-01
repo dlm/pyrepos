@@ -118,17 +118,33 @@ def test_status_without_git(mixed, tmp_path):
 
 
 def test_update_without_jj(mixed, tmp_path):
-    result = run_pyrepos(mixed.root, "update", env=env_with_only(tmp_path, "git"))
-    # git pull prints to the same stdout, so leave its line out
-    lines = result.stdout.splitlines()
-    assert [line for line in lines if line != "Already up to date."] == [
+    env = dict(env_with_only(tmp_path, "git"), LC_ALL="C")
+    result = run_pyrepos(mixed.root, "update", env=env)
+    assert result.stdout.splitlines() == [
         "Updating org/jj",
         "jj not found: org/jj",
         "Updating org/git",
+        "Already up to date.",
         "Updating org/jj2",
         "jj not found: org/jj2",
     ]
     assert result.returncode == 1
+
+
+def test_output_is_in_order_when_piped(world):
+    """pyrepos's lines and git's share stdout, so they have to come out in
+    the order they happened even when stdout isn't a terminal."""
+    url = str(world.remote)
+    write(world.root / "repos.py", "git(%r, 'org/a')\ngit(%r, 'org/b')\n" % (url, url))
+    env = dict(os.environ, LC_ALL="C")  # git's messages in English
+    run_pyrepos(world.root, "clone", env=env)
+    result = run_pyrepos(world.root, "update", env=env)
+    assert result.stdout.splitlines() == [
+        "Updating org/a",
+        "Already up to date.",
+        "Updating org/b",
+        "Already up to date.",
+    ]
 
 
 def test_clone_without_git(world, tmp_path):
