@@ -21,6 +21,7 @@ __version__ = "0.2.0"
 import argparse
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 
@@ -29,11 +30,51 @@ def dir_exists(directory):
     return os.path.isdir(directory)
 
 
+class ToolNotFound(Exception):
+    """The program a command runs, git or jj, isn't on the PATH."""
+
+    def __init__(self, tool):
+        super(ToolNotFound, self).__init__(tool)
+        self.tool = tool
+
+
+class Runner(object):
+    """Runs git and jj. It's the only place pyrepos starts a process, so a test
+    can hand a repo a fake one. A missing program is a ToolNotFound for main()
+    to report, not a traceback."""
+
+    def call(self, command, cwd=None):
+        """Run a command with its output going to the terminal, and return
+        its exit code."""
+        return self._guard(subprocess.call, command, cwd=cwd)
+
+    def capture(self, command, cwd=None):
+        """Run a command with its output captured, and return the
+        CompletedProcess."""
+        return self._guard(
+            subprocess.run, command, cwd=cwd, capture_output=True, text=True
+        )
+
+    def which(self, tool):
+        """Whether tool is on the PATH."""
+        return shutil.which(tool) is not None
+
+    def _guard(self, run, command, **kwargs):
+        try:
+            return run(command, **kwargs)
+        except FileNotFoundError as e:
+            # a missing cwd raises this too, naming the folder instead
+            if e.filename != command[0]:
+                raise
+            raise ToolNotFound(command[0])
+
+
 class Repo(object):
-    def __init__(self, url, path=None, root="."):
+    def __init__(self, url, path=None, root=".", runner=None):
         self.url = url
         self.local_dir = path if path is not None else self._default_dir()
         self.target_dir = os.path.join(root, self.local_dir)
+        self.runner = runner if runner is not None else Runner()
 
     @property
     def project_name(self):
@@ -42,9 +83,6 @@ class Repo(object):
 
     def _default_dir(self):
         return self.project_name.lower()
-
-    def _run(self, command, cwd=None):
-        subprocess.call(command, cwd=cwd)
 
     def clone(self):
         raise NotImplementedError
@@ -62,44 +100,38 @@ class Git(Repo):
             print("Skipping %s, already cloned" % self.local_dir)
         else:
             print("Running %s" % self.local_dir)
-            self._run(["git", "clone", self.url, self.target_dir])
+            self.runner.call(["git", "clone", self.url, self.target_dir])
 
     def update(self):
         if not dir_exists(self.target_dir):
             print("Repo %s, not found, please clone" % self.local_dir)
         else:
             print("Updating %s" % self.local_dir)
-            self._run(["git", "pull"], cwd=self.target_dir)
+            self.runner.call(["git", "pull"], cwd=self.target_dir)
 
     def status(self):
         if not dir_exists(self.target_dir):
             print("Repo %s, not found, please clone" % self.local_dir)
         else:
-            result = subprocess.run(
+            result = self.runner.capture(
                 ["git", "status", "--porcelain"],
                 cwd=self.target_dir,
-                capture_output=True,
-                text=True,
             )
             if bool(result.stdout.strip()):
                 print("Dirty: %s" % self.local_dir)
 
-            unpushed = subprocess.run(
+            unpushed = self.runner.capture(
                 ["git", "log", "@{u}..HEAD", "--oneline"],
                 cwd=self.target_dir,
-                capture_output=True,
-                text=True,
             )
             if unpushed.returncode != 0:
                 print("No upstream: %s" % self.local_dir)
             elif unpushed.stdout.strip():
                 print("Unpushed commits: %s" % self.local_dir)
 
-            branch = subprocess.run(
+            branch = self.runner.capture(
                 ["git", "branch", "--show-current"],
                 cwd=self.target_dir,
-                capture_output=True,
-                text=True,
             )
             if branch.returncode == 0:
                 current = branch.stdout.strip()
@@ -108,11 +140,9 @@ class Git(Repo):
                 elif current not in ("main", "master"):
                     print("On branch %s: %s" % (current, self.local_dir))
 
-            stash = subprocess.run(
+            stash = self.runner.capture(
                 ["git", "stash", "list"],
                 cwd=self.target_dir,
-                capture_output=True,
-                text=True,
             )
             if stash.returncode == 0 and stash.stdout.strip():
                 print("Has stashes: %s" % self.local_dir)
@@ -144,9 +174,18 @@ class JJ(Repo):
         ("Conflicts", "conflicts()"),
     ]
 
-    def __init__(self, url, path=None, root=".", colocate=True):
-        super(JJ, self).__init__(url, path, root)
+    def __init__(self, url, path=None, root=".", colocate=True, runner=None):
+        super(JJ, self).__init__(url, path, root, runner)
         self.colocate = colocate
+
+    def _run_needing_git(self, command, cwd=None):
+        # jj runs git itself to clone and fetch. When git is missing, jj exits
+        # 1, the same as for a network or auth failure, so look for git only
+        # after a failure. Checking first would get it wrong when jj's
+        # git.executable-path points at a git that isn't on the PATH.
+        code = self.runner.call(command, cwd=cwd)
+        if code != 0 and not self.runner.which("git"):
+            raise ToolNotFound("git")
 
     def clone(self):
         if dir_exists(self.target_dir):
@@ -154,7 +193,9 @@ class JJ(Repo):
         else:
             print("Running %s" % self.local_dir)
             flag = "--colocate" if self.colocate else "--no-colocate"
-            self._run(["jj", "git", "clone", flag, self.url, self.target_dir])
+            self._run_needing_git(
+                ["jj", "git", "clone", flag, self.url, self.target_dir]
+            )
 
     def update(self):
         # jj has no pull. Fetching moves the remote bookmarks, and local
@@ -163,19 +204,17 @@ class JJ(Repo):
             print("Repo %s, not found, please clone" % self.local_dir)
         else:
             print("Updating %s" % self.local_dir)
-            self._run(["jj", "git", "fetch"], cwd=self.target_dir)
+            self._run_needing_git(["jj", "git", "fetch"], cwd=self.target_dir)
 
     def status(self):
         if not dir_exists(self.target_dir):
             print("Repo %s, not found, please clone" % self.local_dir)
             return
         for label, revset in self.CHECKS:
-            result = subprocess.run(
+            result = self.runner.capture(
                 ["jj", "log", "--no-graph", "--color=never", "-r", revset]
                 + ["-T", 'commit_id ++ "\\n"'],
                 cwd=self.target_dir,
-                capture_output=True,
-                text=True,
             )
             if result.returncode != 0:
                 print("jj failed: %s" % self.local_dir)
@@ -184,16 +223,18 @@ class JJ(Repo):
                 print("%s: %s" % (label, self.local_dir))
 
 
-def load_config(config_path):
-    """Run the config file and return the repos it lists, in order."""
+def load_config(config_path, runner=None):
+    """Run the config file and return the repos it lists, in order. The repos
+    share runner, a Runner by default."""
     root = os.path.dirname(os.path.abspath(config_path))
+    runner = runner if runner is not None else Runner()
     repos = []
 
     def git(url, path=None):
-        repos.append(Git(url, path, root))
+        repos.append(Git(url, path, root, runner))
 
     def jj(url, path=None, colocate=True):
-        repos.append(JJ(url, path, root, colocate))
+        repos.append(JJ(url, path, root, colocate, runner))
 
     runpy.run_path(
         config_path, init_globals={"git": git, "jj": jj}, run_name="__config__"
@@ -226,13 +267,20 @@ def main():
     if not os.path.isfile(args.config):
         sys.exit("Config file not found: %s" % args.config)
     repos = load_config(args.config)
+    tool_missing = False
     for repo in repos:
-        if args.command == "update":
-            repo.update()
-        elif args.command == "status":
-            repo.status()
-        else:
-            repo.clone()
+        try:
+            if args.command == "update":
+                repo.update()
+            elif args.command == "status":
+                repo.status()
+            else:
+                repo.clone()
+        except ToolNotFound as e:
+            print("%s not found: %s" % (e.tool, repo.local_dir))
+            tool_missing = True
+    if tool_missing:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

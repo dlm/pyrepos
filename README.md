@@ -102,6 +102,19 @@ status prints `jj failed`.
 `update` runs `jj git fetch` for a jj repo. Local bookmarks that track the
 remote move with it, but your own work is never rebased.
 
+## Exit codes
+
+* **0:** pyrepos got through every repo.
+* **1:** a tool was missing, or the config file is missing or raised an error.
+* **2:** the command or a flag is wrong (`pyrepos bogus`).
+
+When git or jj isn't on the PATH, each repo that needs it gets one line, such
+as `jj not found: dlm/nixos`, and pyrepos goes on to the next repo. It exits 1
+once every repo has had its turn. jj repos need git too, because jj runs git
+to clone and fetch.
+
+A git or jj command that fails doesn't change the exit code yet.
+
 ## Stability
 
 pyrepos is pre-1.0, so any 0.x minor release (0.1 to 0.2, say) may include

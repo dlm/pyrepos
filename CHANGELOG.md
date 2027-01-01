@@ -3,6 +3,14 @@
 pyrepos follows [Semantic Versioning](https://semver.org/). Before 1.0, any
 minor release may include breaking changes, listed under **Breaking**.
 
+## Unreleased
+
+* A missing `git` or `jj` no longer stops pyrepos with a traceback. Each repo
+  that needs the missing tool gets one line, such as `jj not found: dlm/nixos`,
+  the other repos are handled as usual, and pyrepos exits 1 at the end. That
+  includes jj repos when git is missing, because jj runs git to clone and
+  fetch.
+
 ## 0.2.0 - 2026-12-31
 
 * `jj(url, path=None, colocate=True)` works now. It clones with `jj git clone`,
