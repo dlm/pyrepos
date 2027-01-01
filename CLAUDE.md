@@ -60,6 +60,8 @@ are listed by name (`check`, `test (ubuntu-latest, 3.9)` and
 
 * A card does one thing, and it can take several PRs, even in other repos.
   Merging a PR never closes a card.
+* A feature or fix is done once it's on `main`, so its `Done when` never
+  includes a release. The release is its own card (see Releasing).
 * Before closing a card, post a comment on it with one line per `Done when`
   item, each linked to its evidence (a PR, a CI run, a command and its output).
   Then ask Dave. Keep it short on cards Dave worked on himself, since most of
@@ -77,7 +79,8 @@ the card.
 ## Releasing
 
 Users pin pyrepos to a tag (the `curl` line in the README, and `~/repos`), so
-nothing reaches them until a release. A release is a PR like any other change:
+nothing reaches them until a release. A release has its own card,
+`Release X.Y.Z`, and is a PR like any other change:
 
 1. Pick the version. Before 1.0, anything that's not just a fix is a minor
    bump (0.1.0 to 0.2.0), and so is any breaking change in the sense of the
@@ -96,4 +99,4 @@ nothing reaches them until a release. A release is a PR like any other change:
 4. Move the users onto it. For `~/repos` that means moving the pin in its
    README, plus any `repos.py` change that needed the release (switching a
    repo to `jj(...)`, say). That's a separate change in that repo, under the
-   card that needed the release.
+   release's card.
