@@ -10,6 +10,8 @@ minor release may include breaking changes, listed under **Breaking**.
   the other repos are handled as usual, and pyrepos exits 1 at the end. That
   includes jj repos when git is missing, because jj runs git to clone and
   fetch.
+* With its output piped or sent to a file, pyrepos's own lines now come out in
+  order with git's and jj's, instead of all at the end.
 
 ## 0.2.0 - 2026-12-31
 
