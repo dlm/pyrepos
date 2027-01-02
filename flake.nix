@@ -41,6 +41,7 @@
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             git
+            gh # the release recipes
             jujutsu
             just
             uv
