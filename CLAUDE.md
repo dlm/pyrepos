@@ -19,6 +19,9 @@ changes to the user's repos.
 * `nix develop` for the tools, `just pre-pr` before pushing.
 * `just test-python 3.9` checks the oldest supported Python.
 * Keep `version` in `flake.nix` in step with `__version__` in `pyrepos.py`.
+* Ops code (release scripts, CI, recipes) isn't clever. It does the steps,
+  and when anything is unexpected it stops and says what, for a person to
+  take over. Automate a step once it repeats or has gone wrong, not before.
 * Work is tracked in Linear (team DAV), in the pyrepos projects (`pyrepos`,
   `pyrepos: declarative`, ...). Small fixes that no open project covers go in
   Dugnad.
@@ -87,17 +90,18 @@ wait for Dave. A release is a PR like any other change:
 1. Pick the version. Before 1.0, anything that's not just a fix is a minor
    bump (0.1.0 to 0.2.0), and so is any breaking change in the sense of the
    README's Stability section. Fixes alone are a patch bump.
-2. On a branch `release-X.Y.Z`, open a PR titled `chore: release X.Y.Z` that:
+2. Run `just release-prep X.Y.Z DAV-123` on a clean, up-to-date `main`,
+   with the release card. On `release-X.Y.Z` it:
    * sets `__version__` in `pyrepos.py` and `version` in `flake.nix`
    * renames `Unreleased` in `CHANGELOG.md` to `X.Y.Z - <date>`, with
      breaking changes under **Breaking**
    * moves the `curl` pin in `README.md` to `vX.Y.Z`
-3. After Dave merges it, run the Nightly by hand on `main`
-   (`gh workflow run nightly.yml --ref main`) and wait for it to go green, so
-   the full matrix has seen the release. Then tag the squash commit on `main`
-   and push the tag:
-   `git tag vX.Y.Z && git push origin vX.Y.Z`. Check that the `curl` line
-   from the README works against the new tag.
+   * runs `just pre-pr` and `just test-all-pythons`, and opens the PR
+     `chore: release X.Y.Z`
+3. After Dave merges it, run `just release-tag` on `main`. It runs the Nightly
+   on the release's squash commit and waits, so the full matrix has seen the
+   release. Only when that's green does it tag `vX.Y.Z`, push the tag, and
+   check the README's `curl` line against it.
 4. Move the users onto it. The template lists every one. For `~/repos` that
    means moving the pin in its README, plus any `repos.py` change that needed
    the release (switching a repo to `jj(...)`, say). Each is a separate change
